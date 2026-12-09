@@ -46,6 +46,16 @@ The browser GHOST window currently creates Wink contexts for OpenGL, including o
 
 A WebGL port likely needs one actual WebGL context, no-op secondary contexts, and strict control over which thread owns WebGL calls. This must be reconciled with Blender's GL context activation, shader compilation, render, and worker-thread assumptions before integrating it.
 
+## Initial compute-shader inventory
+
+A source-tree inventory of the pinned Blender revision found:
+
+- 18 compute shader programs under `source/blender/draw/intern/shaders`, including draw-command generation, visibility/resource finalization, curves, and subdivision.
+- 15 compute shader programs under `source/blender/compositor/shaders`, including inpaint, keying, mask-to-SDF, Kuwahara, summed-area tables, and preview.
+- Additional compute-related code in EEVEE precomputation and GPU Python/sequencer paths.
+
+This is an initial filename-based inventory, not yet a complete runtime call graph. It does establish that compute is used across major viewport/drawing, subdivision, and compositor systems; replacing it with CPU or texture passes is a substantial compatibility project, not a single fallback switch.
+
 ## Existing fallbacks worth reusing
 
 Some OpenGL features already have optional paths. For example, direct-state-access operations in the GL backend can fall back to bind-based calls when DSA support is unavailable. These are promising compatibility wins, but they do not solve the hard requirements above.
