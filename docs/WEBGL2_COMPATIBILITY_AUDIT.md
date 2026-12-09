@@ -1,6 +1,6 @@
 # Native WebGL 2 compatibility audit
 
-Status: source audit in progress. No Blender source files have been changed for a WebGL port.
+Status: first CPU fallback is committed in the owned Blender source fork but not yet compiled. The native WebGL 2 backend is not implemented.
 
 ## Scope
 
