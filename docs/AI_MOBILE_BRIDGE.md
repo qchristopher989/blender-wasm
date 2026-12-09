@@ -65,7 +65,9 @@ These are implementation references, not dependencies. This repository remains a
 | Blender event-loop context and Python API path | Verified in source and wired into native queue; not compiled |
 | Blender Python string-execution API | Wired into native queue; not compiled or runtime-verified |
 | UI action mapping reviewed against current Blender shortcuts | Source-level review only |
-| JavaScript/Vite production build | Not run |\n| Blender WASM compile with native bridge | Not run |\n| Native enqueue / execute / poll round trip | Not run |
+| JavaScript/Vite production build | Not run |
+| Blender WASM compile with native bridge | Not run |
+| Native enqueue / execute / poll round trip | Not run |
 | Desktop browser keyboard-event test | Not run |
 | iPad Safari touch test | Not run |
 | Same-process Python execution | Native source path implemented; runtime verification pending |
