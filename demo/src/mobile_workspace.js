@@ -100,6 +100,69 @@ window.__BLENDER_AI_BRIDGE__ = Object.freeze({
   },
 });
 
+const mobileStyle = document.createElement("style");
+mobileStyle.textContent = `
+  .blender-mobile-dock { display: none; }
+  @media (max-width: 1100px), (pointer: coarse) {
+    .blender-mobile-dock {
+      position: fixed;
+      z-index: 10000;
+      left: 50%;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: max-content;
+      max-width: calc(100vw - 16px);
+      padding: 7px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 16px;
+      background: rgba(25,25,27,.94);
+      box-shadow: 0 4px 24px rgba(0,0,0,.28);
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      touch-action: pan-x;
+    }
+    .blender-mobile-dock::-webkit-scrollbar { display: none; }
+    .blender-mobile-control {
+      flex: 0 0 auto;
+      min-width: 48px;
+      min-height: 48px;
+      padding: 8px 10px;
+      border: 1px solid #555;
+      border-radius: 11px;
+      background: #343438;
+      color: #fff;
+      font: 600 12px/1.2 system-ui, sans-serif;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    .blender-mobile-control:active {
+      background: #e87d0d;
+      border-color: #e87d0d;
+    }
+    .blender-mobile-control:focus-visible {
+      outline: 3px solid #f7a13a;
+      outline-offset: 2px;
+    }
+    .blender-mobile-status {
+      display: none;
+      flex: 0 0 auto;
+      max-width: 180px;
+      padding: 0 8px;
+      color: #ffd1aa;
+      font: 12px/1.3 system-ui, sans-serif;
+    }
+    .blender-mobile-dock[data-status] .blender-mobile-status {
+      display: block;
+    }
+  }
+`;
+document.head.appendChild(mobileStyle);
+
 function addMobileDock() {
   if (document.getElementById("blender-mobile-dock")) return;
 
