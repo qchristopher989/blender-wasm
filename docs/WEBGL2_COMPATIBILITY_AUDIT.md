@@ -227,3 +227,19 @@ A second narrowly scoped diagnostic fallback has been added in the owned Blender
 The isolated build target was also corrected: CMake now configures into `$(BLENDER_GL_BUILD)`, matching the selected Ninja directory, and the experimental Ninja command no longer suppresses build failures with `|| true`.
 
 **Verification remains pending:** these changes have been committed and fetched back, but no compile or runtime test has been performed. Draw-command generation still has its own compute dispatch and is the next major Workbench blocker.
+
+## Draw-command generation: CPU fallback boundary identified
+
+The next blocker is more than replacing one compute dispatch. The current `DrawMultiBuf` path:
+- Builds host-side `DrawGroup` and `DrawPrototype` records.
+- Uses compute to compact visible prototypes into two indirect commands per group (negative-scale and normal-facing).
+- Writes a resource-ID stream, including per-view IDs and optional custom IDs.
+- Executes those commands through `GPU_batch_draw_indirect`.
+
+There is an existing CPU command generator for `PassSimple` (`DrawCommandBuf::finalize_commands`), but it is not a drop-in for `PassMain`/Workbench: those passes use `DrawMultiBuf` and rely on grouping, visibility, front-face partitioning, and indirect execution.
+
+A WebGL 2 route must address **both** command generation and command execution:
+1. Generate the resource-ID stream on the CPU from the existing host-side prototypes/groups, preserving negative-scale partitioning, multi-view encoding, and custom IDs.
+2. Replace indirect execution with direct instanced draws, while preserving the base-instance/resource-ID addressing semantics. WebGL 2 lacks the desktop indirect-draw and base-instance features used by this path, so this is also a GPU abstraction/backend change—not just a CPU loop.
+
+The all-visible diagnostic mode makes a first Workbench test simpler, but it does not solve this execution boundary. No speculative DrawMulti changes have been committed yet.
