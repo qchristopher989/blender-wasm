@@ -29,25 +29,18 @@ The Blender fork's current source exposes a viable scheduling seam, but this is 
 
 ### Intended architecture
 
-- Register a persistent Blender timer from Blender's own startup/main-thread path. Do not register or mutate Blender's global timer list from an arbitrary browser or pthread callback.
-- Browser JavaScript submits bounded command data to a native enqueue function. That function must use a thread-safe queue if the WASM build can invoke it from a different thread; it must not touch bpy, Python, Blender context, or the timer registry.
-- The already-registered timer drains a bounded number of queued requests per tick and invokes Blender's Python execution API on Blender's main thread.
+Further source tracing suggests a better integration point than storing a `bContext *` inside a timer callback: Blender's `wm_event_timers_execute(bContext *C)` already has the live context and runs on the Blender event-loop thread. The native bridge should drain its queue from this event-loop path, using the supplied context, rather than retaining a context pointer across frames.
+
+- Export a small native enqueue entry point for JavaScript. It validates request size/type and copies data into owned memory; it must not call bpy or mutate Blender UI/database state.
+- The release linker script uses `-sPROXY_TO_PTHREAD=1`. Blender's `main()` therefore runs on a pthread worker, separate from the browser UI thread.
+- The browser-facing native entry point must marshal the request to Blender's main runtime thread using Emscripten's runtime-thread proxy mechanism. The likely asynchronous route is `emscripten_async_run_in_main_runtime_thread`; verify its exact availability/signature against the pinned SDK 6.0.1 before using it.
+- On Blender's runtime thread, append the copied request to a bounded queue. Drain a bounded number of requests from the event-loop hook and invoke `BPY_run_string_exec(C, ...)` there. Do not block the browser UI thread waiting for the result.
 - Return structured result records (request ID, success/failure, bounded output/error) through a separately synchronized result queue for JavaScript to poll.
-- Use data-oriented bpy access for scene inspection and edits wherever possible. The timer callback has a minimal window context, not a guaranteed active area/region; context-sensitive operators must not be assumed to work without an explicit valid context.
-- Tie timer/queue lifetime to Blender startup, file-load, and shutdown lifecycle. Never retain a stale `bContext *` across teardown or assume it remains valid without lifecycle handling.
+- Use data-oriented bpy access for scene inspection and edits wherever possible. The event-loop hook has a minimal window context, not a guaranteed active area/region; context-sensitive operators must not be assumed to work without an explicit valid context.
+- Clear queued work and invalidate pending results safely during shutdown. File loads also need a policy for commands that were queued against the previous scene.
 - Keep the command surface narrow. Add allowlisted operations and explicit confirmation for destructive, external-file, or bulk actions. Do not expose unrestricted remote Python execution.
 
-### Important Emscripten threading detail
-
-The release linker script adds `-sPROXY_TO_PTHREAD=1` for the Blender module (both GPU selections). That means Blender's original `main()` runs on a pthread worker, not on the browser UI thread. The same script also exports `ccall`, but that does not make a direct browser-thread native call equivalent to running inside Blender's main runtime thread.
-
-Emscripten provides runtime-thread proxying APIs (including asynchronous calls) for dispatching native work to the main application runtime. The bridge should use that supported proxying mechanism to cross from the browser-facing call into Blender's runtime worker, then let Blender's timer process the request with its current `bContext`. Avoid synchronous waits from the browser UI thread: Emscripten warns that blocking the browser main thread can freeze the page or deadlock when workers need to proxy work back to it.
-
-The exact API spelling and availability must be checked against this repository's pinned Emscripten SDK 6.0.1 before implementation. The current official Emscripten documentation describes `PROXY_TO_PTHREAD` and the runtime-thread proxying model:
-- https://emscripten.org/docs/porting/pthreads.html
-- https://emscripten.org/docs/api_reference/proxying.h.html
-
-This is a source-grounded design direction, not a claim that the bridge is already working. The exact queue primitive, initialization hook, result transport, and pinned-SDK compatibility still need to be tested before native code is committed.
+The Blender timer API remains useful for future scheduled/background tasks, but the event-loop hook is the better first bridge seam because it already receives the live `bContext *`. This is a source-grounded design direction, not a claim that the bridge is already working. Queue ownership, Emscripten proxy compatibility, result transport, and lifecycle handling still need implementation and tests before native code is committed.
 
 ## Next implementation milestones
 
