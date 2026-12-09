@@ -1,0 +1,152 @@
+/**
+ * Mobile touch controls and a deliberately narrow browser-agent control bridge.
+ *
+ * This layer does not execute Python or claim scene-inspection access. It
+ * forwards real Blender keyboard shortcuts to the existing canvas, allowing a
+ * browser agent to operate the same UI a person can operate. Direct bpy access
+ * is a separate native-runtime integration milestone.
+ */
+const canvas = document.getElementById("canvas");
+
+const keyCodes = {
+  Tab: 9, Enter: 13, Escape: 27, " ": 32, Home: 36,
+  ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39,
+  F4: 115, F5: 116, z: 90, Z: 90, g: 71, G: 71,
+  r: 82, R: 82, s: 83, S: 83,
+};
+
+function dispatchKey(key, modifiers = {}) {
+  if (!canvas || !window.Module) {
+    return { ok: false, error: "Blender is not running yet." };
+  }
+
+  const code = keyCodes[key] ?? (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0);
+  const eventInit = {
+    key,
+    code: key.length === 1 ? `Key${key.toUpperCase()}` : key,
+    keyCode: code,
+    which: code,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    ctrlKey: !!modifiers.ctrl,
+    metaKey: !!modifiers.meta,
+    shiftKey: !!modifiers.shift,
+    altKey: !!modifiers.alt,
+  };
+
+  canvas.focus({ preventScroll: true });
+  canvas.dispatchEvent(new KeyboardEvent("keydown", eventInit));
+  canvas.dispatchEvent(new KeyboardEvent("keyup", eventInit));
+  return { ok: true };
+}
+
+const actions = {
+  undo: () => dispatchKey("z", { ctrl: true }),
+  redo: () => dispatchKey("z", { ctrl: true, shift: true }),
+  move: () => dispatchKey("g"),
+  rotate: () => dispatchKey("r"),
+  scale: () => dispatchKey("s"),
+  editMode: () => dispatchKey("Tab"),
+  save: () => dispatchKey("s", { ctrl: true }),
+  escape: () => dispatchKey("Escape"),
+  frameAll: () => dispatchKey("Home"),
+  pythonConsole: () => {
+    const a = dispatchKey("F4", { shift: true });
+    return a;
+  },
+};
+
+/**
+ * Same-origin browser agents may use this object through page evaluation.
+ * The API is intentionally limited to UI-level keyboard control until the
+ * native Blender runtime exposes a verified main-thread bpy execution bridge.
+ */
+window.__BLENDER_AI_BRIDGE__ = Object.freeze({
+  version: "0.1.0",
+  getStatus() {
+    return {
+      runtimeReady: !!(window.Module && window.Module.ccall),
+      canvasAvailable: !!canvas,
+      controlLevel: "blender-ui-keyboard",
+      pythonExecution: false,
+      sceneInspection: false,
+      note: "Keyboard-level control only. Direct bpy execution and scene inspection are not connected yet.",
+    };
+  },
+  press(key, modifiers) {
+    return dispatchKey(String(key), modifiers || {});
+  },
+  runAction(name) {
+    const action = actions[String(name)];
+    return action ? action() : { ok: false, error: "Unsupported action." };
+  },
+  runSequence(steps) {
+    if (!Array.isArray(steps)) return { ok: false, error: "steps must be an array." };
+    const results = [];
+    for (const step of steps) {
+      if (typeof step === "string") {
+        results.push(dispatchKey(step));
+      } else if (step && typeof step.key === "string") {
+        results.push(dispatchKey(step.key, step.modifiers || {}));
+      } else if (step && typeof step.action === "string" && actions[step.action]) {
+        results.push(actions[step.action]());
+      } else {
+        return { ok: false, results, error: "Invalid sequence step." };
+      }
+      if (results[results.length - 1]?.ok === false) return { ok: false, results };
+    }
+    return { ok: true, results };
+  },
+});
+
+function addMobileDock() {
+  if (document.getElementById("blender-mobile-dock")) return;
+
+  const dock = document.createElement("nav");
+  dock.id = "blender-mobile-dock";
+  dock.className = "blender-mobile-dock";
+  dock.setAttribute("aria-label", "Blender touch controls");
+
+  const controls = [
+    ["undo", "Undo", "↶"],
+    ["redo", "Redo", "↷"],
+    ["move", "Move", "Move"],
+    ["rotate", "Rotate", "Rotate"],
+    ["scale", "Scale", "Scale"],
+    ["editMode", "Edit mode", "Edit"],
+    ["pythonConsole", "Python console", "Python"],
+    ["save", "Save", "Save"],
+    ["escape", "Cancel", "Esc"],
+  ];
+
+  for (const [action, label, text] of controls) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "blender-mobile-control";
+    button.textContent = text;
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.addEventListener("click", () => {
+      const result = actions[action]();
+      if (!result.ok) {
+        dock.dataset.status = result.error;
+        window.setTimeout(() => { dock.dataset.status = ""; }, 2600);
+      }
+    });
+    dock.appendChild(button);
+  }
+
+  const status = document.createElement("span");
+  status.className = "blender-mobile-status";
+  status.setAttribute("aria-live", "polite");
+  status.textContent = "Touch controls";
+  dock.appendChild(status);
+  document.body.appendChild(dock);
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", addMobileDock, { once: true });
+} else {
+  addMobileDock();
+}
