@@ -16,7 +16,7 @@ const keyCodes = {
 };
 
 function dispatchKey(key, modifiers = {}) {
-  if (!canvas || !window.Module) {
+  if (!canvas || !window.Module || !window.Module.ccall) {
     return { ok: false, error: "Blender is not running yet." };
   }
 
@@ -194,7 +194,7 @@ function addMobileDock() {
       const result = actions[action]();
       if (!result.ok) {
         dock.dataset.status = result.error;
-        window.setTimeout(() => { dock.dataset.status = ""; }, 2600);
+        window.setTimeout(() => { delete dock.dataset.status; }, 2600);
       }
     });
     dock.appendChild(button);
