@@ -182,3 +182,19 @@ For a normal Workbench main pass, the confirmed shared chain is:
 3. `PassMain` / `PassSortable`: `DrawMultiBuf` can dispatch compute to generate indirect multi-draw commands when there are prototypes.
 
 This means the first WebGL 2 milestone should not begin by rewriting Workbench's shading effects. It should isolate and replace these shared Draw Manager compute stages, then validate one mesh in Workbench solid mode.
+
+
+### Default visibility state and CPU translation complexity
+
+The pinned `draw_view.hh` initializes `do_visibility_` to `true`. Workbench constructs its view with the default constructor settings, so the normal Workbench path does not automatically bypass the visibility compute shader. The public `visibility_test(false)` switch exists, and `compute_visibility()` then leaves the cleared visibility words set to all-visible, but using that switch would still leave resource finalization and multi-draw command generation to solve.
+
+The resource-finalization shader was also inspected. Its work is deterministic per resource and is a realistic CPU-port candidate: transform the local bounding-box origin and axes into world space, derive the bounding sphere and inner radius, handle negative scale and degenerate axes, and normalize the object-coordinate transform values. This is more contained than porting a general compute pipeline, though the CPU implementation must match Blender's math and data layouts exactly.
+
+The visibility shader is a separate per-resource frustum test against the inscribed sphere, bounding sphere, and oriented box for each view. A CPU implementation can reuse equivalent intersection logic, but it must preserve multi-view bit packing and disabled-view handling.
+
+The multi-draw generation shader is the most complex of the three: it compacts visible instances, separates front-facing and back-facing groups, builds indirect draw commands, and writes per-instance resource IDs. A first correctness-oriented WebGL 2 implementation may instead use CPU-generated individual draw commands and forego batching, but that requires a deliberate pass backend path and must account for inverted transforms and any custom IDs.
+
+This narrows the work into three discrete tasks rather than a generic "port compute" effort:
+1. CPU resource finalization.
+2. CPU visibility / all-visible diagnostic option.
+3. CPU direct draw-command generation replacing the `DrawMultiBuf` compute/indirect path for the minimal profile.
