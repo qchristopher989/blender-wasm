@@ -47,7 +47,7 @@ NPROC         := $(shell nproc)
 WASM_CFLAGS   := -O2 -pthread -msimd128 -msse4.2 -fexceptions
 WASM_CXXFLAGS := $(WASM_CFLAGS)
 
-.PHONY: all mvp toolchain blender blender-assets deps configure-cycles cycles cycles-web configure-blender blender-web configure-blender-gl blender-gl blender-release-gl verify-blender-webgpu web smoke serve verify verify-render verify-webgpu clean-build print-env
+.PHONY: all mvp toolchain blender blender-assets deps configure-cycles cycles cycles-web configure-blender blender-web configure-blender-gl blender-gl blender-release-gl verify-blender-webgpu web smoke webgl2-smoke verify-webgl2-smoke serve verify verify-render verify-webgpu clean-build print-env
 
 all: toolchain blender
 
@@ -200,6 +200,18 @@ verify-blender-webgpu: blender-web
 	node scripts/verify_blender_webgpu.mjs
 
 # ---------------------------------------------------------------------------
+# Native WebGL 2 smoke test: direct GLES 3.0 context + triangle, no Wink/WebGPU.
+# This validates Emscripten/browser support only, not Blender GPU compatibility.
+# ---------------------------------------------------------------------------
+WEBGL2_SMOKE_FLAGS := -O2 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 \
+	-sENVIRONMENT=web -sEXIT_RUNTIME=0 -sASSERTIONS=1
+
+webgl2-smoke: toolchain
+	$(EM_ENV) "$(EMCC)" smoke/webgl2_triangle.c -o $(WEB)/webgl2-smoke.html $(WEBGL2_SMOKE_FLAGS)
+
+verify-webgl2-smoke: webgl2-smoke
+	node scripts/verify.mjs webgl2-smoke.html "WEBGL2 OK"
+
 # Toolchain smoke test: pthreads + SIMD → canvas, proven via Playwright.
 # ---------------------------------------------------------------------------
 SMOKE_FLAGS := -O2 -pthread -msimd128 -msse4.2 -sPTHREAD_POOL_SIZE=8 \
