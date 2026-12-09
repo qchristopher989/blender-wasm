@@ -47,7 +47,7 @@ NPROC         := $(shell nproc)
 WASM_CFLAGS   := -O2 -pthread -msimd128 -msse4.2 -fexceptions
 WASM_CXXFLAGS := $(WASM_CFLAGS)
 
-.PHONY: all mvp toolchain blender blender-assets deps configure-cycles cycles cycles-web configure-blender blender-web configure-blender-gl blender-gl blender-release-gl verify-blender-webgpu web smoke webgl2-smoke verify-webgl2-smoke serve verify verify-render verify-webgpu clean-build print-env
+.PHONY: all mvp toolchain blender blender-assets deps configure-cycles cycles cycles-web configure-blender blender-web configure-blender-gl blender-gl blender-release-gl configure-blender-gl-cpu-finalize blender-gl-cpu-finalize verify-blender-webgpu web smoke webgl2-smoke verify-webgl2-smoke serve verify verify-render verify-webgpu clean-build print-env
 
 all: toolchain blender
 
@@ -171,17 +171,29 @@ configure-blender: toolchain blender blender-assets deps dep-python dep-numpy
 # build-blender-gl. The standalone exe link at the end of `ninja blender`
 # fails on purpose (see CI); blender-release-gl is the real link.
 # ---------------------------------------------------------------------------
+BLENDER_GL_BUILD ?= build-blender-gl
+BLENDER_GL_EXTRA_CXXFLAGS ?=
+
 configure-blender-gl: toolchain blender blender-assets deps dep-python dep-numpy dep-epoxy dep-wink
 	bash scripts/build_shader_tool_native.sh
 	$(EM_ENV) "$(EMCMAKE)" cmake -S blender -B build-blender-gl -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_PREFIX_PATH="$(SYSROOT)" -DCMAKE_FIND_ROOT_PATH="$(SYSROOT)" \
 		-DCMAKE_C_FLAGS="-pthread -fexceptions $(WASM_COMPAT)" \
-		-DCMAKE_CXX_FLAGS="-pthread -fexceptions $(WASM_COMPAT)" \
+		-DCMAKE_CXX_FLAGS="-pthread -fexceptions $(WASM_COMPAT) $(BLENDER_GL_EXTRA_CXXFLAGS)" \
 		-C $(ROOT)/cmake/blender-wasm-gl-cache.cmake
 
 blender-gl: configure-blender-gl
-	$(EM_ENV) ninja -C build-blender-gl blender || true
+	$(EM_ENV) ninja -C $(BLENDER_GL_BUILD) blender || true
+
+# Isolated build of the experimental CPU Draw Manager finalization path.
+# It uses the existing Wink/OpenGL environment as a compile/runtime checkpoint;
+# it is NOT a native WebGL 2 Blender backend.
+configure-blender-gl-cpu-finalize:
+	$(MAKE) configure-blender-gl BLENDER_GL_BUILD=build-blender-gl-cpu-finalize BLENDER_GL_EXTRA_CXXFLAGS=-DWITH_DRAW_MANAGER_CPU_RESOURCE_FINALIZE=1
+
+blender-gl-cpu-finalize: configure-blender-gl-cpu-finalize
+	$(EM_ENV) ninja -C build-blender-gl-cpu-finalize blender || true
 
 # demo/public/{blender.js,blender.wasm.zst,assets.tar.zst} from build-blender-gl.
 blender-release-gl: blender-gl
