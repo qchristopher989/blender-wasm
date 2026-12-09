@@ -8,11 +8,16 @@ SC="${SC:-/tmp/blender-wasm-deplogs}"; mkdir -p "$SC"
 
 # Keep memory use predictable on hosted builders and small machines.
 MAX_PARALLEL_DEPS="${MAX_PARALLEL_DEPS:-2}"
+if ! [[ "$MAX_PARALLEL_DEPS" =~ ^[1-9][0-9]*$ ]]; then
+  echo "MAX_PARALLEL_DEPS must be a positive integer" >&2
+  exit 2
+fi
 wave() {  # wave <name> <script...>
   local name="$1"; shift
   echo "==== wave: $name (max parallel: $MAX_PARALLEL_DEPS) ===="
   local pids=() s running=0
   for s in "$@"; do
+    rm -f "$SC/$s.status"
     ( if bash "scripts/build_$s.sh" >"$SC/$s.log" 2>&1; then rc=0; else rc=$?; fi; echo "$rc" >"$SC/$s.status"; exit "$rc" ) &
     pids+=($!)
     ((running += 1))
