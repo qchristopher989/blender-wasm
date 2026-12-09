@@ -37,7 +37,17 @@ The Blender fork's current source exposes a viable scheduling seam, but this is 
 - Tie timer/queue lifetime to Blender startup, file-load, and shutdown lifecycle. Never retain a stale `bContext *` across teardown or assume it remains valid without lifecycle handling.
 - Keep the command surface narrow. Add allowlisted operations and explicit confirmation for destructive, external-file, or bulk actions. Do not expose unrestricted remote Python execution.
 
-This is a source-grounded design direction, not a claim that the bridge is already working. The exact queue primitive, initialization hook, result transport, and Emscripten threading configuration still need to be inspected and tested before native code is committed.
+### Important Emscripten threading detail
+
+The release linker script adds `-sPROXY_TO_PTHREAD=1` for the Blender module (both GPU selections). That means Blender's original `main()` runs on a pthread worker, not on the browser UI thread. The same script also exports `ccall`, but that does not make a direct browser-thread native call equivalent to running inside Blender's main runtime thread.
+
+Emscripten provides runtime-thread proxying APIs (including asynchronous calls) for dispatching native work to the main application runtime. The bridge should use that supported proxying mechanism to cross from the browser-facing call into Blender's runtime worker, then let Blender's timer process the request with its current `bContext`. Avoid synchronous waits from the browser UI thread: Emscripten warns that blocking the browser main thread can freeze the page or deadlock when workers need to proxy work back to it.
+
+The exact API spelling and availability must be checked against this repository's pinned Emscripten SDK 6.0.1 before implementation. The current official Emscripten documentation describes `PROXY_TO_PTHREAD` and the runtime-thread proxying model:
+- https://emscripten.org/docs/porting/pthreads.html
+- https://emscripten.org/docs/api_reference/proxying.h.html
+
+This is a source-grounded design direction, not a claim that the bridge is already working. The exact queue primitive, initialization hook, result transport, and pinned-SDK compatibility still need to be tested before native code is committed.
 
 ## Next implementation milestones
 
