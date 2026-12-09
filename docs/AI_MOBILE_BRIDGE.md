@@ -54,6 +54,7 @@ The queue and result transport are implemented in source but remain uncompiled a
 ## Reference implementations
 
 - gessa-ai/blender-web demonstrates a substantial Blender-to-WebAssembly WebGPU port, with a pinned source revision, a web platform layer, and a conformance/deferral ledger: https://github.com/gessa-ai/blender-web
+- Emscripten's pthread documentation confirms that browser pthreads share WebAssembly memory through `SharedArrayBuffer` and atomic synchronization, and that `PROXY_TO_PTHREAD` moves the application's `main()` to a worker while the browser main thread remains active: https://emscripten.org/docs/porting/pthreads.html. This supports the shared-queue design, but the exact `Module.ccall` → native enqueue → worker drain round trip still requires a runtime test with the pinned SDK.
 - Blender Web Agent demonstrates browser-side bpy/scene tools over a WebMCP surface: https://blenderweb.lfvr.workers.dev/
 
 These are implementation references, not dependencies. This repository remains an independent fork and does not automatically track either project.
