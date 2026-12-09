@@ -97,3 +97,67 @@ These references support the API-version boundary. The Blender-specific requirem
 ## Repository boundary
 
 This audit concerns only the user's `blender-wasm` integration fork and the pinned source revision in the user's `blender` fork. It does not sync upstream and does not modify the Blender source fork.
+
+
+## Pinned-revision runtime trace: basic Workbench viewport
+
+This section was checked against the exact source revision pinned by this repository:
+`qchristopher989/blender@fe16888d9e1e5eee3070535a221dd9ae2d671a77`.
+It supersedes any assumptions drawn from newer Blender main-branch code.
+
+### What Workbench itself does
+
+In the pinned `source/blender/draw/engines/workbench/workbench_engine.cc`:
+
+- Meshes are converted to draw batches and added to opaque or transparent mesh passes.
+- The frame draw sequence is framebuffer clear, opaque pass, transparent pass, transparent-depth pass, volume pass, outline pass, depth-of-field pass, and anti-aliasing pass.
+- Workbench's own `end_sync()` only pushes the material buffer.
+- This pinned Workbench implementation has no Gaussian-splat radiance handoff. That call exists in newer source revisions and is not a dependency of our pinned revision.
+
+This is encouraging: the Workbench rendering stages are largely conventional raster passes. Optional effects and object types can be progressively disabled or ported.
+
+### The shared Draw Manager is the actual compute blocker
+
+The pinned revision does, however, make compute a core dependency before Workbench can reliably render:
+
+1. `draw_manager.cc::Manager::end_sync()` unconditionally binds the resource-finalization compute shader, binds three storage buffers, dispatches it, and issues a shader-storage memory barrier. The manager seeds a null/identity resource during `begin_sync()`, so the workload is not safely avoided just because the scene has no mesh objects.
+2. `draw_view.cc::View::compute_visibility()` clears a visibility storage buffer and, when `do_visibility_` is enabled, dispatches the visibility compute shader. `Manager::submit()` ensures visibility before submitting a non-empty `PassMain`.
+3. `draw_command.cc` contains a compute-based multi-draw command-generation path. Its exact activation conditions still need to be mapped to the Workbench pass types before deciding whether it can be bypassed in a minimal WebGL 2 profile.
+4. `View::compute_procedural_bounds()` is another compute path used for procedural view bounds; it is not established as part of the minimum Workbench mesh path.
+
+Therefore, a WebGL 2 port cannot simply turn off compositor, EEVEE, or advanced Workbench effects and expect basic solid mode to work. At minimum, the shared resource-finalization and visibility stages need WebGL 2-compatible implementations.
+
+### Feasible fallback direction
+
+The most promising first compatibility slice is a **CPU-driven Draw Manager path**, not an attempt to emulate compute shaders with WebGL 2:
+
+- CPU resource finalization: compute the per-object derived resource data from the existing CPU-side matrices, bounds, and info records, then upload the finalized buffers.
+- CPU visibility: frustum-test object bounds on the CPU and populate the visibility buffer, or temporarily bypass culling and mark all resources visible for a correctness-first prototype.
+- CPU draw-command construction: determine whether the existing pass command data can be emitted directly as WebGL 2 draw calls without the compute-generated indirect multi-draw path.
+- Keep the normal Workbench raster shaders and framebuffer passes as a later shader/API port; this fallback only removes the first compute dependency chain.
+
+The "mark all visible" option is a diagnostic fallback, not a production culling strategy. It can increase draw work and must preserve the existing resource indexing and multi-view semantics.
+
+### Revised priority
+
+| Subsystem | Basic Workbench priority | WebGL 2 approach |
+|---|---|---|
+| Resource finalization | Required shared path | CPU implementation / buffer upload |
+| View visibility | Required for normal pass submission when enabled | CPU frustum culling; temporary all-visible diagnostic mode |
+| Multi-draw command generation | Activation conditions still being traced | CPU command generation or direct per-draw submission |
+| Workbench opaque mesh pass | Core viewport | Port raster shaders and vertex formats |
+| Transparency, shadows, outlines, DoF, AA | Optional for first viewport milestone | Defer or add incrementally |
+| EEVEE and compositor compute workloads | Not required for a Workbench-only milestone | Defer |
+| Subdivision / curves / sculpt compute paths | Feature-dependent | Defer or CPU/texture alternatives |
+
+## Updated verification ledger
+
+| Item | Status |
+|---|---|
+| Exact pinned Workbench source inspected | Complete |
+| Workbench frame pass sequence identified | Complete |
+| Workbench-specific Gaussian-splat dependency | Not present in pinned revision |
+| Shared Draw Manager resource-finalization compute dependency | Confirmed in pinned revision |
+| Shared visibility compute dependency | Confirmed in pinned revision |
+| Multi-draw compute activation conditions | Still under investigation |
+| CPU fallback design | Proposed; not implemented or tested |
