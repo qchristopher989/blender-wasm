@@ -29,13 +29,14 @@ The Blender fork's current source exposes a viable scheduling seam, but this is 
 
 ### Intended architecture
 
-The first native queue implementation is committed in the owned Blender fork at `source/blender/windowmanager/intern/wm_event_system.cc` (pinned in this branch's Makefile). It uses `wm_event_timers_execute(bContext *C)` as the execution seam and does not retain a `bContext *` across frames.
+The first native queue implementation is committed in the owned Blender fork at `source/blender/windowmanager/intern/wm_event_system.cc` (pinned in this branch's Makefile to `45cfc7efebe7963b460b4d27beae60b05a708a38`). It uses `wm_event_timers_execute(bContext *C)` as the execution seam and does not retain a `bContext *` across frames.
 
 - Export a small native enqueue entry point for JavaScript. It validates request size/type and copies data into owned memory; it must not call bpy or mutate Blender UI/database state.
 - The release linker script uses `-sPROXY_TO_PTHREAD=1`. Blender's `main()` therefore runs on a pthread worker, separate from the browser UI thread.
 - The existing `demo/src/main.js` already calls native `EMSCRIPTEN_KEEPALIVE` functions through `Module.ccall` for filesystem operations. That gives this bridge a simpler, source-consistent seam: an exported enqueue function can run on the browser thread, validate and copy the request into a bounded queue protected by a mutex, and return immediately. It must not touch Blender context, Python, or scene data.
 - Because `PROXY_TO_PTHREAD=1` runs Blender's `main()` and event loop on a pthread, `wm_event_timers_execute(bContext *C)` can drain that shared queue on Blender's runtime thread and invoke `BPY_run_string_exec(C, ...)` with the live context. This avoids an additional Emscripten runtime-thread proxy hop; the queue is the cross-thread handoff. Keep each event-loop drain bounded so browser interaction remains responsive.
 - `blender_web_ai_poll_result` returns a packed request ID and success bit from a bounded result queue. The first version reports completion/failure only; it does not capture Python stdout/stderr or return scene data. Structured scene data needs a separate JSON result channel.
+- Current hard limits: 32 KiB per script, 16 queued requests, one script executed per event-loop tick, and 32 retained results (oldest results are discarded if the result queue fills). The browser API returns a request ID immediately; callers must poll for completion. Python output is not returned.
 - Use data-oriented bpy access for scene inspection and edits wherever possible. The event-loop hook has a minimal window context, not a guaranteed active area/region; context-sensitive operators must not be assumed to work without an explicit valid context.
 - Clear queued work and invalidate pending results safely during shutdown. File loads also need a policy for commands that were queued against the previous scene.
 - Keep the command surface narrow. Add allowlisted operations and explicit confirmation for destructive, external-file, or bulk actions. Do not expose unrestricted remote Python execution.
