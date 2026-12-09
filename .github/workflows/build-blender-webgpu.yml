@@ -28,7 +28,7 @@ permissions:
 
 concurrency:
   group: blender-webgpu-build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
