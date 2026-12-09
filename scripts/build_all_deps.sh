@@ -13,7 +13,7 @@ wave() {  # wave <name> <script...>
   echo "==== wave: $name (max parallel: $MAX_PARALLEL_DEPS) ===="
   local pids=() s running=0
   for s in "$@"; do
-    ( bash "scripts/build_$s.sh" >"$SC/$s.log" 2>&1; rc=$?; echo "$rc" >"$SC/$s.status"; exit "$rc" ) &
+    ( if bash "scripts/build_$s.sh" >"$SC/$s.log" 2>&1; then rc=0; else rc=$?; fi; echo "$rc" >"$SC/$s.status"; exit "$rc" ) &
     pids+=($!)
     ((running += 1))
     if (( running >= MAX_PARALLEL_DEPS )); then
