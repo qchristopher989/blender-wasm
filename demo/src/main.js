@@ -884,6 +884,7 @@ window.Module = {
       window.Module.ccall("blender_web_set_has_fsaccess", null, ["number"],
                           [window.showDirectoryPicker ? 1 : 0]);
     } catch (e) { log("set_has_fsaccess: " + e); }
+    window.__BLENDER_AI_BRIDGE__?.onRuntimeInitialized?.();
   },
   onAbort: (w) => { log("ABORT: " + w); status("Failed to start: " + w); },
 };
