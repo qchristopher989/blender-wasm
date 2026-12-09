@@ -12,7 +12,7 @@
 
 ROOT          := $(CURDIR)
 BLENDER_URL   := https://github.com/qchristopher989/blender
-BLENDER_REF   := 1b48c671659aed0afd25b763e1b2d63294dbb89a
+BLENDER_REF   := 45cfc7efebe7963b460b4d27beae60b05a708a38
 # NOTE: ':=' (not '?=') so a stale exported EMSDK in the environment cannot
 # point us at the wrong tree. Command-line `make EMSDK=...` still overrides.
 EMSDK         := $(ROOT)/emsdk
