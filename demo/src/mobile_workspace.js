@@ -7,6 +7,8 @@
  * is a separate native-runtime integration milestone.
  */
 const canvas = document.getElementById("canvas");
+let nextRequestId = 1;
+let nativeBridgeAvailable = false;
 
 const keyCodes = {
   Tab: 9, Enter: 13, Escape: 27, " ": 32, Home: 36,
@@ -68,10 +70,12 @@ window.__BLENDER_AI_BRIDGE__ = Object.freeze({
     return {
       runtimeReady: !!(window.Module && window.Module.ccall),
       canvasAvailable: !!canvas,
-      controlLevel: "blender-ui-keyboard",
-      pythonExecution: false,
+      controlLevel: nativeBridgeAvailable ? "blender-python" : "blender-ui-keyboard",
+      pythonExecution: nativeBridgeAvailable,
       sceneInspection: false,
-      note: "Keyboard-level control only. Direct bpy execution and scene inspection are not connected yet.",
+      note: nativeBridgeAvailable
+        ? "Python execution is available through Blender's event loop. Structured scene inspection is not connected yet."
+        : "Keyboard-level control only until the native Python bridge is present in the loaded Blender build.",
     };
   },
   press(key, modifiers) {
@@ -80,6 +84,56 @@ window.__BLENDER_AI_BRIDGE__ = Object.freeze({
   runAction(name) {
     const action = actions[String(name)];
     return action ? action() : { ok: false, error: "Unsupported action." };
+  },
+  executePython(script) {
+    if (typeof script !== "string" || !script.trim()) {
+      return { ok: false, error: "A non-empty Python script is required." };
+    }
+    if (!window.Module || !window.Module.ccall) {
+      return { ok: false, error: "Blender is not running yet." };
+    }
+    const requestId = nextRequestId;
+    nextRequestId = nextRequestId >= 1073741823 ? 1 : nextRequestId + 1;
+    try {
+      const code = window.Module.ccall(
+        "blender_web_ai_enqueue",
+        "number",
+        ["number", "string"],
+        [requestId, script],
+      );
+      if (code !== 0) {
+        const errors = {
+          "-1": "Invalid request.",
+          "-2": "Python script is empty or exceeds 32 KiB.",
+          "-3": "Blender's command queue is full.",
+        };
+        return { ok: false, error: errors[String(code)] || ("Native bridge error " + code + ".") };
+      }
+      nativeBridgeAvailable = true;
+      return { ok: true, requestId, queued: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: "The loaded Blender build does not expose the native Python bridge.",
+      };
+    }
+  },
+  pollResults() {
+    if (!nativeBridgeAvailable || !window.Module || !window.Module.ccall) return [];
+    const results = [];
+    try {
+      for (let i = 0; i < 32; i++) {
+        const packed = window.Module.ccall("blender_web_ai_poll_result", "number", [], []);
+        if (!packed) break;
+        results.push({
+          requestId: Math.floor(packed / 2),
+          success: (packed & 1) === 1,
+        });
+      }
+    } catch (error) {
+      nativeBridgeAvailable = false;
+    }
+    return results;
   },
   runSequence(steps) {
     if (!Array.isArray(steps)) return { ok: false, error: "steps must be an array." };
