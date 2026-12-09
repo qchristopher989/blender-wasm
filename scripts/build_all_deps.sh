@@ -6,15 +6,22 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SC="${SC:-/tmp/blender-wasm-deplogs}"; mkdir -p "$SC"
 
+# Keep memory use predictable on hosted builders and small machines.
+MAX_PARALLEL_DEPS="${MAX_PARALLEL_DEPS:-2}"
 wave() {  # wave <name> <script...>
   local name="$1"; shift
-  echo "==== wave: $name ===="
-  local pids=() s
+  echo "==== wave: $name (max parallel: $MAX_PARALLEL_DEPS) ===="
+  local pids=() s running=0
   for s in "$@"; do
-    ( bash "scripts/build_$s.sh" >"$SC/$s.log" 2>&1; echo "$?" >"$SC/$s.status" ) &
+    ( bash "scripts/build_$s.sh" >"$SC/$s.log" 2>&1; rc=$?; echo "$rc" >"$SC/$s.status"; exit "$rc" ) &
     pids+=($!)
+    ((running += 1))
+    if (( running >= MAX_PARALLEL_DEPS )); then
+      wait -n || true
+      ((running -= 1))
+    fi
   done
-  wait "${pids[@]}" || true
+  for pid in "${pids[@]}"; do wait "$pid" || true; done
   local fail=0 failed=()
   for s in "$@"; do
     local rc; rc=$(cat "$SC/$s.status" 2>/dev/null || echo 1)
