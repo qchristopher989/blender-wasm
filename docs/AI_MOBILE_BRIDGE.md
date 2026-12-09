@@ -44,11 +44,11 @@ The queue and result transport are implemented in source but remain uncompiled a
 
 ## Next implementation milestones
 
-1. Verify UI control: run the Vite production build, launch the WASM Blender build, and confirm each dock action reaches Blender on desktop Safari/Chrome and iPad Safari. Synthetic keyboard events may be filtered by some browser or runtime paths; if so, replace this transport rather than claiming it works.
-2. Implement the native main-thread queue and event-loop integration described above, then compile the Blender WASM target.
+1. Compile the pinned Blender source with the native queue enabled, then verify enqueue → event-loop execution → result polling with a harmless script.
+2. Run the Vite production build and test the mobile dock and native API in a real browser. Synthetic keyboard event delivery remains unverified.
 3. Add structured, bounded scene/object summaries from the same runtime, with stable IDs and explicit error handling.
 4. Publish only verified operations to a browser-agent protocol (including WebMCP where supported); keep a narrow allowlist and require confirmation for destructive or file-writing actions.
-5. Add contextual, touch-sized controls and a natural language task surface after the native bridge is proven. The AI must operate the real Blender scene and return observable results, not a generated mockup.
+5. Add contextual, touch-sized controls and a natural language task surface after native execution is proven. The AI must operate the real Blender scene and return observable results, not a generated mockup.
 
 ## Reference implementations
 
