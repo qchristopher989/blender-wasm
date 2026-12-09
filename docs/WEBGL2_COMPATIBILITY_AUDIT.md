@@ -161,3 +161,24 @@ The "mark all visible" option is a diagnostic fallback, not a production culling
 | Shared visibility compute dependency | Confirmed in pinned revision |
 | Multi-draw compute activation conditions | Still under investigation |
 | CPU fallback design | Proposed; not implemented or tested |
+
+
+### Multi-draw compute path: activation confirmed
+
+The pinned Workbench passes use the Draw Manager's optimized main-pass abstraction. In the pinned `draw_pass.hh`, `PassMain` is the main-pass type backed by `DrawMultiBuf`; `PassSortable` derives from `PassMain`, so Workbench's transparent sortable passes inherit the same command-buffer strategy.
+
+In `draw_command.cc::DrawMultiBuf::generate_commands()`, the CPU first prepares group metadata and GPU batch parameters. When `prototype_count_ > 0`, it then binds group, visibility, prototype, command, and resource-ID storage buffers and dispatches `DRW_shader_draw_command_generate`. It follows with a shader-storage barrier and converts the command buffer for indirect drawing.
+
+The same file also contains `DrawCommandBuf::generate_commands()`, a CPU-side command finalization path that fills and uploads resource IDs without that compute dispatch. This is a concrete reuse candidate for a reduced WebGL 2 mode, but it is not a drop-in replacement yet: the pass type selection, resource-ID layout, view visibility, and final draw submission semantics must remain consistent.
+
+The pinned `draw_view.cc::View::compute_visibility()` also confirms that visibility can be disabled by `do_visibility_`; when disabled, the visibility buffer is cleared to all-ones and the compute dispatch is skipped. That suggests an all-visible diagnostic mode may already be reachable through existing view configuration, but we have not yet proven whether the pinned Workbench startup path sets `do_visibility_` false or whether any caller depends on culling.
+
+### Updated minimum compute dependency chain
+
+For a normal Workbench main pass, the confirmed shared chain is:
+
+1. `Manager::end_sync()`: resource-finalization compute dispatch.
+2. `Manager::submit(PassMain, View)`: ensures view visibility; when `do_visibility_` is true, `View::compute_visibility()` dispatches compute.
+3. `PassMain` / `PassSortable`: `DrawMultiBuf` can dispatch compute to generate indirect multi-draw commands when there are prototypes.
+
+This means the first WebGL 2 milestone should not begin by rewriting Workbench's shading effects. It should isolate and replace these shared Draw Manager compute stages, then validate one mesh in Workbench solid mode.
