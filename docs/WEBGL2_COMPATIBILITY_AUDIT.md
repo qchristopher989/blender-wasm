@@ -198,3 +198,18 @@ This narrows the work into three discrete tasks rather than a generic "port comp
 1. CPU resource finalization.
 2. CPU visibility / all-visible diagnostic option.
 3. CPU direct draw-command generation replacing the `DrawMultiBuf` compute/indirect path for the minimal profile.
+
+## First CPU fallback implementation (source committed; not yet built)
+
+The first Draw Manager fallback has now been added to the owned Blender source fork:
+
+- Source commit: `186e68991b75acf72aa714e66d662ad868d51d64`
+- File: `source/blender/draw/intern/draw_manager.cc`
+- Compile-time gate: `WITH_DRAW_MANAGER_CPU_RESOURCE_FINALIZE`
+- The CPU routine mirrors `draw_resource_finalize_comp.glsl`: transformed bounds corners, bounding sphere, inner-sphere radius, negative-scale handling, degenerate-scale rejection, and normalized object-coordinate transform values.
+- In the flagged build, CPU finalization happens before the existing host buffers are uploaded. The resource-finalization compute dispatch is omitted only in that flagged build.
+- Without the flag, the original GPU upload and compute-dispatch path remains unchanged.
+
+The `blender-wasm` Makefile now pins the Blender source fork to that exact source commit and provides an isolated `blender-gl-cpu-finalize` build target. This target uses the existing Wink/OpenGL build environment as an intermediate compile/runtime checkpoint; it is explicitly not a native WebGL 2 Blender backend.
+
+**Verification status:** source and Makefile changes are committed and fetched back for inspection. The new build has not been compiled or run. No browser-render verification has been performed. The next gate is compile the isolated CPU-finalize build, correct any C++/format issues, then compare its Workbench output against the unchanged GPU path. Native WebGL 2 still requires the separate GLES 3.0 backend and shader compatibility work described above.
