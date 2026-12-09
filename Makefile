@@ -176,7 +176,7 @@ BLENDER_GL_EXTRA_CXXFLAGS ?=
 
 configure-blender-gl: toolchain blender blender-assets deps dep-python dep-numpy dep-epoxy dep-wink
 	bash scripts/build_shader_tool_native.sh
-	$(EM_ENV) "$(EMCMAKE)" cmake -S blender -B build-blender-gl -G Ninja \
+	$(EM_ENV) "$(EMCMAKE)" cmake -S blender -B $(BLENDER_GL_BUILD) -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_PREFIX_PATH="$(SYSROOT)" -DCMAKE_FIND_ROOT_PATH="$(SYSROOT)" \
 		-DCMAKE_C_FLAGS="-pthread -fexceptions $(WASM_COMPAT)" \
@@ -193,7 +193,7 @@ configure-blender-gl-cpu-finalize:
 	$(MAKE) configure-blender-gl BLENDER_GL_BUILD=build-blender-gl-cpu-finalize BLENDER_GL_EXTRA_CXXFLAGS=-DWITH_DRAW_MANAGER_CPU_RESOURCE_FINALIZE=1
 
 blender-gl-cpu-finalize: configure-blender-gl-cpu-finalize
-	$(EM_ENV) ninja -C build-blender-gl-cpu-finalize blender || true
+	$(EM_ENV) ninja -C build-blender-gl-cpu-finalize blender
 
 # demo/public/{blender.js,blender.wasm.zst,assets.tar.zst} from build-blender-gl.
 blender-release-gl: blender-gl
