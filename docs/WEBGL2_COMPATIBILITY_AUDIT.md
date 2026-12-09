@@ -243,3 +243,30 @@ A WebGL 2 route must address **both** command generation and command execution:
 2. Replace indirect execution with direct instanced draws, while preserving the base-instance/resource-ID addressing semantics. WebGL 2 lacks the desktop indirect-draw and base-instance features used by this path, so this is also a GPU abstraction/backend change—not just a CPU loop.
 
 The all-visible diagnostic mode makes a first Workbench test simpler, but it does not solve this execution boundary. No speculative DrawMulti changes have been committed yet.
+
+
+## Direct-draw execution: base-instance semantics confirmed
+
+The next execution boundary has now been traced through Blender's GPU abstraction and OpenGL backend at the current owned source fork revision.
+
+- `GPU_batch_draw_advanced(batch, vertex_first, vertex_count, instance_first, instance_count)` forwards `instance_first` to `Batch::draw()`. The public API documentation describes it as the start of instance-rate vertex attributes; it is not, by itself, a portable WebGL 2 resource-ID offset mechanism.
+- `GLBatch::draw()` implements this argument using desktop OpenGL `glDrawElementsInstancedBaseVertexBaseInstance` or `glDrawArraysInstancedBaseInstance`. Those base-instance entry points are not available in WebGL 2.
+- `DrawMulti::execute()` currently issues one or two indirect draws per group, using the generated indirect command buffer. The two partitions preserve inverted/negative-scale front-face behavior.
+- `DrawMultiBuf::generate_commands()` computes each group's prefix-sum start, derives batch vertex/index parameters, and sizes a resource-ID stream that also accounts for view count and optional custom IDs.
+- The existing `DrawCommandBuf::finalize_commands()` path explicitly documents the resource-ID workaround as a storage buffer plus `gl_InstanceID`; it fills a CPU-side resource-ID array. However, it asserts that the source batch has one instance-rate draw instance and it is designed for `PassSimple`, not a drop-in replacement for Workbench `PassMain`.
+
+### Consequence for a WebGL 2 implementation
+
+A correctness-first WebGL 2 path cannot simply call `GPU_batch_draw_advanced()` with the resource-ID buffer offset and assume the desktop behavior carries over. The backend currently relies on a base-instance draw API to establish that offset. WebGL 2's `gl_InstanceID` starts at zero for each draw, so a shader-side resource-ID lookup needs an explicit per-draw base offset supplied through a WebGL 2-compatible mechanism (for example, a uniform) or a different resource-addressing design.
+
+The next implementation design must therefore cover all of the following together:
+
+1. CPU generation of visible resource IDs and group draw metadata.
+2. Direct non-indirect WebGL 2 draw submission.
+3. An explicit per-draw resource-ID base offset that replaces desktop base-instance behavior.
+4. Preservation of per-view resource-ID encoding, optional custom IDs, and negative-scale/front-face partitioning.
+5. Shader compatibility for the resource-ID lookup path; changing only the C++ draw call is insufficient.
+
+No code change has been made for this boundary yet. This is a traced compatibility requirement, not a claim that the WebGL 2 draw path is implemented.
+
+**Verification status:** source inspection only. No compilation, browser rendering, or WebGL 2 runtime test has been performed.
