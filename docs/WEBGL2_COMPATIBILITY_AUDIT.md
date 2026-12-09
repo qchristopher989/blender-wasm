@@ -270,3 +270,16 @@ The next implementation design must therefore cover all of the following togethe
 No code change has been made for this boundary yet. This is a traced compatibility requirement, not a claim that the WebGL 2 draw path is implemented.
 
 **Verification status:** source inspection only. No compilation, browser rendering, or WebGL 2 runtime test has been performed.
+
+
+### Shader-side resource-ID lookup traced
+
+The resource-ID lookup is centralized in `source/blender/draw/intern/shaders/draw_model_lib.glsl`:
+
+- Vertex shaders read `res_id_buf[gpu_BaseInstance + gl_InstanceID]`, or the equivalent `res_id_with_custom_id_buf` when custom IDs are enabled.
+- The resulting resource ID is then used by shared helpers such as `drw_resource_id()`, `drw_modelmat()`, and `drw_modelinv()`.
+- Fragment/library shader stages receive the resource ID through the existing varying interface.
+
+This confirms the exact compatibility seam: the WebGL 2 profile needs to replace the vertex-stage `gpu_BaseInstance` contribution with a per-draw offset that WebGL 2 can express, while leaving the resource-ID buffer layout and downstream model-matrix lookups intact. A candidate is a dedicated per-draw integer uniform added to the resource-ID shader create-info and used in the shared lookup expression. That candidate still needs validation against Blender's shader-create-info system, all affected shaders, and the backend uniform binding conventions before implementation.
+
+This is preferable to rewriting every Workbench material shader independently because the lookup is centralized in a shared shader library. It does not, however, remove the need to implement CPU command generation and preserve the custom-ID and multi-view buffer layouts.
