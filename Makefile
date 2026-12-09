@@ -207,6 +207,7 @@ WEBGL2_SMOKE_FLAGS := -O2 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 \
 	-sENVIRONMENT=web -sEXIT_RUNTIME=0 -sASSERTIONS=1
 
 webgl2-smoke: toolchain
+	mkdir -p $(WEB)
 	$(EM_ENV) "$(EMCC)" smoke/webgl2_triangle.c -o $(WEB)/webgl2-smoke.html $(WEBGL2_SMOKE_FLAGS)
 
 verify-webgl2-smoke: webgl2-smoke
