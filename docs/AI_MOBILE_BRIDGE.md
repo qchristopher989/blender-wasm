@@ -45,7 +45,7 @@ The Blender timer API remains useful for future scheduled/background tasks, but 
 ## Next implementation milestones
 
 1. Verify UI control: run the Vite production build, launch the WASM Blender build, and confirm each dock action reaches Blender on desktop Safari/Chrome and iPad Safari. Synthetic keyboard events may be filtered by some browser or runtime paths; if so, replace this transport rather than claiming it works.
-2. Implement the native main-thread queue and timer integration described above, then compile the Blender WASM target.
+2. Implement the native main-thread queue and event-loop integration described above, then compile the Blender WASM target.
 3. Add structured, bounded scene/object summaries from the same runtime, with stable IDs and explicit error handling.
 4. Publish only verified operations to a browser-agent protocol (including WebMCP where supported); keep a narrow allowlist and require confirmation for destructive or file-writing actions.
 5. Add contextual, touch-sized controls and a natural language task surface after the native bridge is proven. The AI must operate the real Blender scene and return observable results, not a generated mockup.
@@ -62,7 +62,7 @@ These are implementation references, not dependencies. This repository remains a
 | Check | Status |
 |---|---|
 | Mobile dock module added and imported | Committed on feature branch |
-| Blender timer-to-main-loop scheduling path | Verified in source; not yet integrated |
+| Blender event-loop context and Python API path | Verified in source; not yet integrated |
 | Blender Python string-execution API | Verified in source; not yet integrated |
 | UI action mapping reviewed against current Blender shortcuts | Source-level review only |
 | JavaScript/Vite production build | Not run |
