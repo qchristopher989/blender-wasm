@@ -11,7 +11,7 @@
 #   * OffscreenCanvas             (-sOFFSCREENCANVAS_SUPPORT)
 
 ROOT          := $(CURDIR)
-BLENDER_URL   := https://github.com/HeyPuter/blender
+BLENDER_URL   := https://github.com/qchristopher989/blender
 BLENDER_REF   := fe16888d9e1e5eee3070535a221dd9ae2d671a77
 # NOTE: ':=' (not '?=') so a stale exported EMSDK in the environment cannot
 # point us at the wrong tree. Command-line `make EMSDK=...` still overrides.
