@@ -8,6 +8,7 @@
  */
 const canvas = document.getElementById("canvas");
 let nextRequestId = 1;
+let runtimeInitialized = false;
 let nativeBridgeAvailable = false;
 
 const keyCodes = {
@@ -18,7 +19,7 @@ const keyCodes = {
 };
 
 function dispatchKey(key, modifiers = {}) {
-  if (!canvas || !window.Module || !window.Module.ccall) {
+  if (!canvas || !runtimeInitialized || !window.Module || !window.Module.ccall) {
     return { ok: false, error: "Blender is not running yet." };
   }
 
@@ -65,10 +66,13 @@ const actions = {
  * privileged; do not expose this object as an unauthenticated network endpoint.
  */
 window.__BLENDER_AI_BRIDGE__ = Object.freeze({
-  version: "0.1.0",
+  version: "0.2.0",
+  onRuntimeInitialized() {
+    runtimeInitialized = true;
+  },
   getStatus() {
     return {
-      runtimeReady: !!(window.Module && window.Module.ccall),
+      runtimeReady: runtimeInitialized,
       canvasAvailable: !!canvas,
       controlLevel: nativeBridgeAvailable ? "blender-python" : "blender-ui-keyboard",
       pythonExecution: nativeBridgeAvailable,
@@ -89,7 +93,7 @@ window.__BLENDER_AI_BRIDGE__ = Object.freeze({
     if (typeof script !== "string" || !script.trim()) {
       return { ok: false, error: "A non-empty Python script is required." };
     }
-    if (!window.Module || !window.Module.ccall) {
+    if (!runtimeInitialized || !window.Module || !window.Module.ccall) {
       return { ok: false, error: "Blender is not running yet." };
     }
     const requestId = nextRequestId;
