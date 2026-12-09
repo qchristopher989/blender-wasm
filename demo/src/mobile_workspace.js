@@ -69,6 +69,15 @@ window.__BLENDER_AI_BRIDGE__ = Object.freeze({
   version: "0.2.0",
   onRuntimeInitialized() {
     runtimeInitialized = true;
+    /* Detect the native bridge at startup instead of reporting keyboard-only
+     * until the first Python command is submitted. A zero result is the
+     * expected "queue empty" response; a missing export throws. */
+    try {
+      window.Module.ccall("blender_web_ai_poll_result", "number", [], []);
+      nativeBridgeAvailable = true;
+    } catch (error) {
+      nativeBridgeAvailable = false;
+    }
   },
   getStatus() {
     return {
