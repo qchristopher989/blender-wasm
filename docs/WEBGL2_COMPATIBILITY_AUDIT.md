@@ -60,6 +60,10 @@ This is an initial filename-based inventory, not yet a complete runtime call gra
 
 Some OpenGL features already have optional paths. For example, direct-state-access operations in the GL backend can fall back to bind-based calls when DSA support is unavailable. These are promising compatibility wins, but they do not solve the hard requirements above.
 
+### 5. The GPU backend is a larger abstraction than a window/context
+
+Blender's `GPUBackend` interface owns compute dispatch and allocators for batches, fences, framebuffers, index buffers, pixel buffers, queries, shaders, textures, uniform/storage buffers, and vertex buffers. A standalone WebGL 2 backend would need to implement that interface, or the existing OpenGL backend would need a deliberate GLES compatibility port. Replacing only `GHOST_ContextWink` would leave the backend's API and shader assumptions unchanged.
+
 ## Recommended architecture
 
 1. Keep the existing WebGPU backend as the full browser backend while it remains the route with the broadest chance of preserving Blender functionality.
