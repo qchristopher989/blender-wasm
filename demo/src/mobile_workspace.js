@@ -1,10 +1,10 @@
 /**
  * Mobile touch controls and a deliberately narrow browser-agent control bridge.
  *
- * This layer does not execute Python or claim scene-inspection access. It
- * forwards real Blender keyboard shortcuts to the existing canvas, allowing a
- * browser agent to operate the same UI a person can operate. Direct bpy access
- * is a separate native-runtime integration milestone.
+ * This layer provides touch-friendly keyboard controls and a narrow same-page
+ * browser-agent bridge. When the matching native Blender build is loaded, it
+ * can enqueue Python scripts for execution on Blender's event-loop thread.
+ * Structured scene inspection is a separate milestone.
  */
 const canvas = document.getElementById("canvas");
 let nextRequestId = 1;
@@ -61,8 +61,8 @@ const actions = {
 
 /**
  * Same-origin browser agents may use this object through page evaluation.
- * The API is intentionally limited to UI-level keyboard control until the
- * native Blender runtime exposes a verified main-thread bpy execution bridge.
+ * The API is intended only for a trusted same-page agent. Python execution is
+ * privileged; do not expose this object as an unauthenticated network endpoint.
  */
 window.__BLENDER_AI_BRIDGE__ = Object.freeze({
   version: "0.1.0",
