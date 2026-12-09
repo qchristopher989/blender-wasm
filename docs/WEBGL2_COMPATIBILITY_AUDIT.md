@@ -213,3 +213,17 @@ The first Draw Manager fallback has now been added to the owned Blender source f
 The `blender-wasm` Makefile now pins the Blender source fork to that exact source commit and provides an isolated `blender-gl-cpu-finalize` build target. This target uses the existing Wink/OpenGL build environment as an intermediate compile/runtime checkpoint; it is explicitly not a native WebGL 2 Blender backend.
 
 **Verification status:** source and Makefile changes are committed and fetched back for inspection. The new build has not been compiled or run. No browser-render verification has been performed. The next gate is compile the isolated CPU-finalize build, correct any C++/format issues, then compare its Workbench output against the unchanged GPU path. Native WebGL 2 still requires the separate GLES 3.0 backend and shader compatibility work described above.
+
+## Conservative Workbench visibility checkpoint (source committed; not yet built)
+
+A second narrowly scoped diagnostic fallback has been added in the owned Blender source fork:
+
+- Source commit: `1b48c671659aed0afd25b763e1b2d63294dbb89a`
+- File: `source/blender/draw/engines/workbench/workbench_engine.cc`
+- Under `WITH_DRAW_MANAGER_CPU_RESOURCE_FINALIZE`, Workbench calls `view_.visibility_test(false)`.
+- Blender's existing visibility buffer is initialized to all ones, so this preserves a conservative all-visible mask and skips the visibility compute dispatch. It deliberately does **not** perform CPU frustum culling; objects outside the view may still be submitted.
+- The normal build path is unchanged. The wasm Makefile now pins this newer source revision.
+
+The isolated build target was also corrected: CMake now configures into `$(BLENDER_GL_BUILD)`, matching the selected Ninja directory, and the experimental Ninja command no longer suppresses build failures with `|| true`.
+
+**Verification remains pending:** these changes have been committed and fetched back, but no compile or runtime test has been performed. Draw-command generation still has its own compute dispatch and is the next major Workbench blocker.
