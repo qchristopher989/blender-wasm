@@ -77,7 +77,7 @@ jobs:
 
       - name: Link Blender runtime and package browser assets
         run: |
-          BLENDER_GPU=webgpu bash scripts/link_blender_release.sh
+          BLENDER_GPU=webgpu bash ../scripts/link_blender_release.sh
           pnpm install --frozen-lockfile
           pnpm build
         working-directory: demo
