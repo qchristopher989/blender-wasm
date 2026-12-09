@@ -13,7 +13,7 @@ The browser runtime already hosts the real Blender canvas and exposes Emscripten
 - Adds a touch-friendly control dock on narrow or coarse-pointer screens.
 - Provides large buttons for Undo, Redo, Move, Rotate, Scale, Edit Mode, Python Console, Save, and Cancel.
 - Dispatches keyboard events to the existing Blender canvas, rather than creating a second scene or a simulated editor.
-- Exposes `window.__BLENDER_AI_BRIDGE__` with `getStatus`, `press`, `runAction`, and `runSequence` methods.
+- Exposes `window.__BLENDER_AI_BRIDGE__` with `getStatus`, `press`, `runAction`, `runSequence`, `executePython`, and `pollResults` methods.
 - Reports its capability boundary explicitly. It exposes `executePython` and `pollResults` when the loaded Blender binary includes the native bridge; structured scene inspection is still unavailable.
 
 This bridge is intended for a trusted browser agent operating in the same page. It is not a network API, does not contain provider credentials, and must not be made remotely callable without a separate authentication and permission design.
@@ -29,7 +29,7 @@ The Blender fork's current source exposes a viable scheduling seam, but this is 
 
 ### Intended architecture
 
-The first native queue implementation is now committed in the owned Blender fork at `source/blender/windowmanager/intern/wm_event_system.cc`. It uses `wm_event_timers_execute(bContext *C)` as the execution seam and does not retain a `bContext *` across frames.
+The first native queue implementation is committed in the owned Blender fork at `source/blender/windowmanager/intern/wm_event_system.cc` (pinned in this branch's Makefile). It uses `wm_event_timers_execute(bContext *C)` as the execution seam and does not retain a `bContext *` across frames.
 
 - Export a small native enqueue entry point for JavaScript. It validates request size/type and copies data into owned memory; it must not call bpy or mutate Blender UI/database state.
 - The release linker script uses `-sPROXY_TO_PTHREAD=1`. Blender's `main()` therefore runs on a pthread worker, separate from the browser UI thread.
@@ -40,7 +40,7 @@ The first native queue implementation is now committed in the owned Blender fork
 - Clear queued work and invalidate pending results safely during shutdown. File loads also need a policy for commands that were queued against the previous scene.
 - Keep the command surface narrow. Add allowlisted operations and explicit confirmation for destructive, external-file, or bulk actions. Do not expose unrestricted remote Python execution.
 
-The Blender timer API remains useful for future scheduled/background tasks, but the event-loop hook is the better first bridge seam because it already receives the live `bContext *`. This is a source-grounded design direction, not a claim that the bridge is already working. The queue and result transport are implemented in source but remain uncompiled and untested. Mutex behavior under the WASM pthread build, Python execution, queue lifecycle, and file-load behavior must be verified before this is treated as working.
+The queue and result transport are implemented in source but remain uncompiled and untested. Mutex behavior under the WASM pthread build, Python execution, queue lifecycle, and file-load behavior must be verified before this is treated as working.
 
 ## Next implementation milestones
 
@@ -62,11 +62,11 @@ These are implementation references, not dependencies. This repository remains a
 | Check | Status |
 |---|---|
 | Mobile dock module added and imported | Committed on feature branch |
-| Blender event-loop context and Python API path | Verified in source; not yet integrated |
-| Blender Python string-execution API | Verified in source; not yet integrated |
+| Blender event-loop context and Python API path | Verified in source and wired into native queue; not compiled |
+| Blender Python string-execution API | Wired into native queue; not compiled or runtime-verified |
 | UI action mapping reviewed against current Blender shortcuts | Source-level review only |
 | JavaScript/Vite production build | Not run |\n| Blender WASM compile with native bridge | Not run |\n| Native enqueue / execute / poll round trip | Not run |
 | Desktop browser keyboard-event test | Not run |
 | iPad Safari touch test | Not run |
-| Same-process Python execution | Not implemented |
+| Same-process Python execution | Native source path implemented; runtime verification pending |
 | Structured scene inspection | Not implemented |
