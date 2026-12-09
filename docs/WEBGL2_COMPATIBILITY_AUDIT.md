@@ -159,7 +159,7 @@ The "mark all visible" option is a diagnostic fallback, not a production culling
 | Workbench-specific Gaussian-splat dependency | Not present in pinned revision |
 | Shared Draw Manager resource-finalization compute dependency | Confirmed in pinned revision |
 | Shared visibility compute dependency | Confirmed in pinned revision |
-| Multi-draw compute activation conditions | Still under investigation |
+| Multi-draw compute activation conditions | Confirmed for main-pass prototypes |
 | CPU fallback design | Proposed; not implemented or tested |
 
 
@@ -171,7 +171,7 @@ In `draw_command.cc::DrawMultiBuf::generate_commands()`, the CPU first prepares 
 
 The same file also contains `DrawCommandBuf::generate_commands()`, a CPU-side command finalization path that fills and uploads resource IDs without that compute dispatch. This is a concrete reuse candidate for a reduced WebGL 2 mode, but it is not a drop-in replacement yet: the pass type selection, resource-ID layout, view visibility, and final draw submission semantics must remain consistent.
 
-The pinned `draw_view.cc::View::compute_visibility()` also confirms that visibility can be disabled by `do_visibility_`; when disabled, the visibility buffer is cleared to all-ones and the compute dispatch is skipped. That suggests an all-visible diagnostic mode may already be reachable through existing view configuration, but we have not yet proven whether the pinned Workbench startup path sets `do_visibility_` false or whether any caller depends on culling.
+The pinned `draw_view.cc::View::compute_visibility()` also confirms that visibility can be disabled by `do_visibility_`; when disabled, the visibility buffer is cleared to all-ones and the compute dispatch is skipped. Workbench does not override the default in its `View` construction, so normal Workbench uses the default `true` setting; the all-visible diagnostic mode is an explicit opt-out, not the current default.
 
 ### Updated minimum compute dependency chain
 
