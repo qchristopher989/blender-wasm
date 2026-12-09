@@ -85,6 +85,15 @@ Blender's `GPUBackend` interface owns compute dispatch and allocators for batche
 | Full Blender WebGL 2 build | Not attempted |
 | Browser runtime verification | Not run |
 
+## External API references
+
+- Emscripten's OpenGL guide documents its WebGL-friendly GLES 2.0/3.0 subset and the `MIN_WEBGL_VERSION` / `MAX_WEBGL_VERSION` settings: https://emscripten.org/docs/porting/multimedia_and_graphics/OpenGL-support.html
+- MDN describes WebGL 2 as providing much of the OpenGL ES 3.0 feature set: https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext
+- Khronos identifies compute shaders as an OpenGL ES 3.1 addition: https://www.khronos.org/news/press/khronos-releases-opengl-es-3.1-specification
+- The GLSL ES 3.1 change list explicitly identifies compute shaders and shader-storage buffer objects as additions over GLSL ES 3.0: https://registry.khronos.org/OpenGL/specs/es/3.1/GLSL_ES_Specification_3.10.withchanges.pdf
+
+These references support the API-version boundary. The Blender-specific requirements above were verified directly in the pinned source tree.
+
 ## Repository boundary
 
 This audit concerns only the user's `blender-wasm` integration fork and the pinned source revision in the user's `blender` fork. It does not sync upstream and does not modify the Blender source fork.
